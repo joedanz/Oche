@@ -7,12 +7,6 @@ import { auth } from "./auth";
 import type { Id } from "./_generated/dataModel";
 import type { DatabaseReader, DatabaseWriter } from "./_generated/server";
 
-const notificationCategory = v.union(
-  v.literal("match_schedule"),
-  v.literal("score_deadline"),
-  v.literal("roster_change"),
-);
-
 type NotificationCategory = "match_schedule" | "score_deadline" | "roster_change";
 
 export async function createNotificationHandler(
@@ -133,21 +127,6 @@ export async function updatePreferencesHandler(
 }
 
 // Convex wrappers
-
-export const createNotification = mutation({
-  args: {
-    leagueId: v.id("leagues"),
-    userId: v.id("users"),
-    category: notificationCategory,
-    title: v.string(),
-    message: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const callerId = await auth.getUserId(ctx);
-    if (!callerId) throw new Error("Not authenticated");
-    await createNotificationHandler(ctx, args);
-  },
-});
 
 export const getNotifications = query({
   args: {
