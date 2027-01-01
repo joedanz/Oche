@@ -75,50 +75,44 @@ export function downloadCsv(content: string, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-export function standingsToPdf(
+export async function standingsToPdf(
   standings: StandingsRow[],
   seasonName: string,
   divisionName: string,
-): void {
+): Promise<void> {
   // Dynamic import to keep jspdf out of initial bundle
-  import("jspdf").then(({ default: jsPDF }) => {
-    import("jspdf-autotable").then(() => {
-      const doc = new jsPDF();
-      doc.setFontSize(16);
-      doc.text("League Standings", 14, 20);
-      doc.setFontSize(10);
-      doc.text(`Season: ${seasonName} | Division: ${divisionName}`, 14, 28);
+  const [{ default: jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+  const doc = new jsPDF();
+  doc.setFontSize(16);
+  doc.text("League Standings", 14, 20);
+  doc.setFontSize(10);
+  doc.text(`Season: ${seasonName} | Division: ${divisionName}`, 14, 28);
 
-      (doc as any).autoTable({
-        startY: 35,
-        head: [["Rank", "Team", "Match Points", "Game Wins", "Runs", "+/−"]],
-        body: standings.map((r) => [r.rank, r.teamName, r.matchPoints, r.gameWins, r.totalRunsScored, r.plusMinus]),
-      });
-
-      doc.save("standings.pdf");
-    });
+  autoTable(doc, {
+    startY: 35,
+    head: [["Rank", "Team", "Match Points", "Game Wins", "Runs", "+/−"]],
+    body: standings.map((r) => [r.rank, r.teamName, r.matchPoints, r.gameWins, r.totalRunsScored, r.plusMinus]),
   });
+
+  doc.save("standings.pdf");
 }
 
-export function playerStatsToPdf(
+export async function playerStatsToPdf(
   stats: PlayerStatsRow[],
   seasonName: string,
-): void {
-  import("jspdf").then(({ default: jsPDF }) => {
-    import("jspdf-autotable").then(() => {
-      const doc = new jsPDF();
-      doc.setFontSize(16);
-      doc.text("Player Statistics", 14, 20);
-      doc.setFontSize(10);
-      doc.text(`Season: ${seasonName}`, 14, 28);
+): Promise<void> {
+  const [{ default: jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+  const doc = new jsPDF();
+  doc.setFontSize(16);
+  doc.text("Player Statistics", 14, 20);
+  doc.setFontSize(10);
+  doc.text(`Season: ${seasonName}`, 14, 28);
 
-      (doc as any).autoTable({
-        startY: 35,
-        head: [["Player", "Team", "Avg", "Plus", "Minus", "+/−", "9s", "W", "L", "GP"]],
-        body: stats.map((r) => [r.playerName, r.teamName, r.average, r.totalPlus, r.totalMinus, r.plusMinus, r.highInnings, r.wins, r.losses, r.gamesPlayed]),
-      });
-
-      doc.save("player-stats.pdf");
-    });
+  autoTable(doc, {
+    startY: 35,
+    head: [["Player", "Team", "Avg", "Plus", "Minus", "+/−", "9s", "W", "L", "GP"]],
+    body: stats.map((r) => [r.playerName, r.teamName, r.average, r.totalPlus, r.totalMinus, r.plusMinus, r.highInnings, r.wins, r.losses, r.gamesPlayed]),
   });
+
+  doc.save("player-stats.pdf");
 }
