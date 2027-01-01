@@ -1,10 +1,13 @@
 // ABOUTME: Tests for stats export utility functions (CSV and PDF generation).
 // ABOUTME: Validates standings and player stats export formatting.
 
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { jsPDF } from "jspdf";
 import {
   standingsToCsv,
   playerStatsToCsv,
+  standingsToPdf,
+  playerStatsToPdf,
 } from "./statsExport";
 
 describe("standingsToCsv", () => {
@@ -54,5 +57,55 @@ describe("playerStatsToCsv", () => {
   it("includes season context", () => {
     const csv = playerStatsToCsv([], "Fall 2025");
     expect(csv).toContain("Season: Fall 2025");
+  });
+});
+
+describe("PDF exports", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // jsPDF puts its methods on each document, so the download is caught through its plugin API.
+  function catchDownload() {
+    const saved: { name: string; content: string }[] = [];
+    const api = jsPDF.API as unknown as { events: [string, (this: jsPDF) => void][] };
+    const hook: [string, (this: jsPDF) => void] = ["initialized", function () {
+      this.save = ((name: string) => {
+        saved.push({ name, content: this.output() });
+        return this;
+      }) as jsPDF["save"];
+    }];
+    api.events.push(hook);
+    return { saved, stop: () => api.events.splice(api.events.indexOf(hook), 1) };
+  }
+
+  it("saves the standings table", async () => {
+    const { saved, stop } = catchDownload();
+    try {
+      await standingsToPdf(
+        [{ rank: 1, teamName: "Aces", matchPoints: 10, gameWins: 8, totalRunsScored: 200, plusMinus: 50 }],
+        "Fall 2025",
+        "Division A",
+      );
+      expect(saved.map((s) => s.name)).toEqual(["standings.pdf"]);
+      expect(saved[0].content).toContain("(Match Points)");
+      expect(saved[0].content).toContain("(Aces)");
+    } finally {
+      stop();
+    }
+  });
+
+  it("saves the player stats table", async () => {
+    const { saved, stop } = catchDownload();
+    try {
+      await playerStatsToPdf(
+        [{ playerName: "Alice", teamName: "Aces", average: 5.5, totalPlus: 55, totalMinus: 30, plusMinus: 25, highInnings: 3, wins: 8, losses: 2, gamesPlayed: 10 }],
+        "Fall 2025",
+      );
+      expect(saved.map((s) => s.name)).toEqual(["player-stats.pdf"]);
+      expect(saved[0].content).toContain("(Alice)");
+    } finally {
+      stop();
+    }
   });
 });
